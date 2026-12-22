@@ -6,6 +6,7 @@ import {
   localDateTime,
   relativeTime,
   severityChip,
+  skeleton,
   toast,
 } from "../ui.js";
 
@@ -18,6 +19,7 @@ export function createAlertsPage() {
   let severityFilter = "";
   let unackOnly = false;
   let listHost = null;
+  let initialLoading = true;
 
   function renderAlerts() {
     if (!listHost) return;
@@ -37,7 +39,7 @@ export function createAlertsPage() {
 
     const list = h("div", { class: "alert-list" });
     for (const alert of visible) {
-      const ackBtn = alert.is_acknowledged
+      const ackControl = alert.is_acknowledged
         ? h("span", {
             class: "chip chip-active",
             text: alert.acknowledged_at ? `Ack · ${relativeTime(alert.acknowledged_at)}` : "Acknowledged",
@@ -48,8 +50,9 @@ export function createAlertsPage() {
             text: "Acknowledge",
             dataset: { alertId: alert.id },
             attrs: { type: "button" },
-            onClick: () => handleAcknowledge(alert),
+            onClick: (evt) => handleAcknowledge(alert, evt.currentTarget),
           });
+      const ackSlot = h("div", { class: "alert-action-slot" }, ackControl);
 
       list.appendChild(
         h(
@@ -77,7 +80,7 @@ export function createAlertsPage() {
               text: `${alert.person_name || "Unknown"} · ${alert.camera_name || "Deleted camera"} · ${localDateTime(alert.triggered_at)}`,
             }),
           ),
-          ackBtn,
+          ackSlot,
         ),
       );
     }
@@ -85,17 +88,30 @@ export function createAlertsPage() {
   }
 
   async function loadAlerts() {
+    if (initialLoading && listHost) {
+      clearNode(listHost);
+      listHost.appendChild(skeleton(4));
+    }
     try {
       const data = await api.analytics.recentAlerts(100, severityFilter || null, unackOnly);
       if (destroyed) return;
+      initialLoading = false;
       alerts = Array.isArray(data) ? data : [];
       renderAlerts();
     } catch (err) {
+      if (initialLoading) {
+        initialLoading = false;
+        renderAlerts();
+      }
       if (!destroyed) toast("error", err?.message || "Failed to load alerts");
     }
   }
 
-  async function handleAcknowledge(alert) {
+  async function handleAcknowledge(alert, btn = null) {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Acknowledging…";
+    }
     try {
       const updated = await api.analytics.acknowledge(alert.id);
       if (destroyed) return;
@@ -114,6 +130,10 @@ export function createAlertsPage() {
       toast("success", "Alert acknowledged.");
       if (pageCtx?.refreshSharedData) pageCtx.refreshSharedData();
     } catch (err) {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.textContent = "Acknowledge";
+      }
       toast("error", err?.message || "Failed to acknowledge alert");
     }
   }

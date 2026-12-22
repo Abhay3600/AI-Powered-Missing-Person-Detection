@@ -4,7 +4,9 @@ import {
   confirmModal,
   emptyState,
   h,
+  openModal,
   relativeTime,
+  skeleton,
   statusChip,
   toast,
 } from "../ui.js";
@@ -40,9 +42,12 @@ function openCameraModal({ title, initial = null, submitLabel = "Save" }) {
   if (!root) return Promise.resolve(null);
 
   return new Promise((resolve) => {
+    let close = () => {};
+    let settled = false;
     const cleanup = (val) => {
-      clearNode(root);
-      root.hidden = true;
+      if (settled) return;
+      settled = true;
+      close();
       resolve(val);
     };
 
@@ -121,10 +126,7 @@ function openCameraModal({ title, initial = null, submitLabel = "Save" }) {
       ),
     );
 
-    clearNode(root);
-    root.appendChild(form);
-    root.hidden = false;
-    nameIn.focus();
+    close = openModal(form, { onCancel: () => cleanup(null), focusEl: nameIn }) || (() => {});
   });
 }
 
@@ -145,10 +147,14 @@ export function createCamerasPage() {
   let listEl = null;
   let detailEl = null;
   let previewImgHost = null;
+  let previewImgEl = null;
+  let previewPlaceholder = null;
+  let previewCamId = null;
   let statsHost = null;
   let detectionsHost = null;
   let heatmapHost = null;
   let pageCtx = null;
+  let initialLoading = true;
 
   function selectedCamera() {
     return cameras.find((c) => c.id === selectedId) || null;
@@ -192,14 +198,35 @@ export function createCamerasPage() {
 
   function renderPreviewOnly() {
     if (!previewImgHost) return;
-    clearNode(previewImgHost);
     const cam = selectedCamera();
-    if (!cam) return;
+    if (!cam) {
+      previewImgEl = null;
+      previewPlaceholder = null;
+      previewCamId = null;
+      clearNode(previewImgHost);
+      return;
+    }
+    if (previewCamId !== cam.id) {
+      previewCamId = cam.id;
+      previewImgEl = null;
+      previewPlaceholder = h("span", { text: "No live frame" });
+      clearNode(previewImgHost);
+      previewImgHost.appendChild(previewPlaceholder);
+    }
     const live = pageCtx?.store.get().liveFrames?.[cam.id] || null;
     if (live?.dataUrl) {
-      previewImgHost.appendChild(h("img", { src: live.dataUrl, alt: `${cam.name} live preview` }));
-    } else {
-      previewImgHost.appendChild(h("span", { text: "No live frame" }));
+      if (!previewImgEl) {
+        previewImgEl = h("img", { src: live.dataUrl, alt: `${cam.name} live preview` });
+        clearNode(previewImgHost);
+        previewImgHost.appendChild(previewImgEl);
+      } else if (previewImgEl.getAttribute("src") !== live.dataUrl) {
+        previewImgEl.src = live.dataUrl;
+      }
+    } else if (previewImgEl) {
+      previewImgEl = null;
+      previewPlaceholder = h("span", { text: "No live frame" });
+      clearNode(previewImgHost);
+      previewImgHost.appendChild(previewPlaceholder);
     }
   }
 
@@ -345,6 +372,9 @@ export function createCamerasPage() {
     }
 
     previewImgHost = h("div", { class: "cam-detail-preview" });
+    previewImgEl = null;
+    previewPlaceholder = null;
+    previewCamId = null;
     statsHost = h("div");
     detectionsHost = h("div");
     heatmapHost = h("div");
@@ -380,10 +410,10 @@ export function createCamerasPage() {
       h(
         "div",
         { class: "action-row" },
-        h("button", { class: "btn btn-primary", text: "Start", attrs: { type: "button" }, onClick: () => handleStart(cam) }),
-        h("button", { class: "btn", text: "Stop", attrs: { type: "button" }, onClick: () => handleStop(cam) }),
+        h("button", { class: "btn btn-primary", text: "Start", attrs: { type: "button" }, onClick: (evt) => handleStart(cam, evt.currentTarget) }),
+        h("button", { class: "btn", text: "Stop", attrs: { type: "button" }, onClick: (evt) => handleStop(cam, evt.currentTarget) }),
         h("button", { class: "btn", text: "Edit", attrs: { type: "button" }, onClick: () => handleEdit(cam) }),
-        h("button", { class: "btn btn-danger", text: "Delete", attrs: { type: "button" }, onClick: () => handleDelete(cam) }),
+        h("button", { class: "btn btn-danger", text: "Delete", attrs: { type: "button" }, onClick: (evt) => handleDelete(cam, evt.currentTarget) }),
       ),
     );
 
@@ -419,9 +449,14 @@ export function createCamerasPage() {
   }
 
   async function loadCameras() {
+    if (initialLoading && listEl) {
+      clearNode(listEl);
+      listEl.appendChild(skeleton(4));
+    }
     try {
       const list = await api.cameras.list(includeVirtual);
       if (destroyed) return;
+      initialLoading = false;
       cameras = Array.isArray(list) ? list : [];
       if (selectedId !== null && !cameras.some((c) => c.id === selectedId)) {
         selectedId = null;
@@ -435,6 +470,11 @@ export function createCamerasPage() {
         await loadSelectedDetails();
       }
     } catch (err) {
+      if (initialLoading) {
+        initialLoading = false;
+        renderList();
+        renderDetailShell();
+      }
       if (!destroyed) toast("error", err?.message || "Failed to load cameras");
     }
   }
@@ -513,7 +553,11 @@ export function createCamerasPage() {
     }
   }
 
-  async function handleStart(cam) {
+  async function handleStart(cam, btn = null) {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Starting…";
+    }
     try {
       await api.cameras.start(cam.id);
       toast("success", `Started "${cam.name}".`);
@@ -522,10 +566,19 @@ export function createCamerasPage() {
     } catch (err) {
       toast("error", formatStartError(err));
       await loadCameras();
+    } finally {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.textContent = "Start";
+      }
     }
   }
 
-  async function handleStop(cam) {
+  async function handleStop(cam, btn = null) {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Stopping…";
+    }
     try {
       await api.cameras.stop(cam.id);
       toast("success", `Stopped "${cam.name}".`);
@@ -533,10 +586,15 @@ export function createCamerasPage() {
       if (pageCtx?.refreshSharedData) pageCtx.refreshSharedData();
     } catch (err) {
       toast("error", err?.message || "Failed to stop camera");
+    } finally {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.textContent = "Stop";
+      }
     }
   }
 
-  async function handleDelete(cam) {
+  async function handleDelete(cam, btn = null) {
     const ok = await confirmModal({
       title: `Delete "${cam.name}"?`,
       body: "Deleting this camera permanently deletes all detections, timeline events and heatmap data of this camera. Existing alerts will be kept without a camera link.",
@@ -544,6 +602,10 @@ export function createCamerasPage() {
       danger: true,
     });
     if (!ok) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Deleting…";
+    }
     try {
       await api.cameras.remove(cam.id);
       toast("success", `Deleted "${cam.name}".`);
@@ -557,6 +619,11 @@ export function createCamerasPage() {
       if (pageCtx?.refreshSharedData) pageCtx.refreshSharedData();
     } catch (err) {
       toast("error", err?.message || "Failed to delete camera");
+    } finally {
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.textContent = "Delete";
+      }
     }
   }
 

@@ -1,6 +1,100 @@
 const TOAST_DURATION_MS = 4500;
+const TOAST_EXIT_MS = 200;
+const MODAL_EXIT_MS = 160;
 const ERROR_DEDUP_MS = 10000;
 const lastErrorByMessage = new Map();
+
+let modalGen = 0;
+let modalCloseTimer = null;
+let activeModalEscHandler = null;
+let activeModalBackdropHandler = null;
+let lastFocusedBeforeModal = null;
+
+export function openModal(panel, { onCancel = null, focusEl = null } = {}) {
+  const root = document.getElementById("modal-root");
+  if (!root) return null;
+
+  modalGen += 1;
+  const gen = modalGen;
+  if (modalCloseTimer !== null) {
+    window.clearTimeout(modalCloseTimer);
+    modalCloseTimer = null;
+  }
+  if (activeModalEscHandler) {
+    document.removeEventListener("keydown", activeModalEscHandler);
+    activeModalEscHandler = null;
+  }
+  if (activeModalBackdropHandler) {
+    root.removeEventListener("click", activeModalBackdropHandler);
+    activeModalBackdropHandler = null;
+  }
+
+  if (root.hidden && document.activeElement instanceof HTMLElement) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
+
+  clearNode(root);
+  root.appendChild(panel);
+  root.classList.remove("is-closing", "is-open");
+  root.hidden = false;
+
+  const escHandler = (evt) => {
+    if (evt.key === "Escape" && modalGen === gen) {
+      evt.preventDefault();
+      if (typeof onCancel === "function") onCancel();
+    }
+  };
+  const backdropHandler = (evt) => {
+    if (evt.target === root && modalGen === gen) {
+      if (typeof onCancel === "function") onCancel();
+    }
+  };
+  activeModalEscHandler = escHandler;
+  activeModalBackdropHandler = backdropHandler;
+  document.addEventListener("keydown", escHandler);
+  root.addEventListener("click", backdropHandler);
+
+  window.requestAnimationFrame(() => {
+    if (modalGen === gen && !root.hidden) {
+      root.classList.add("is-open");
+    }
+  });
+
+  const target = focusEl || panel.querySelector("input, select, textarea, button");
+  if (target && typeof target.focus === "function") {
+    target.focus();
+  }
+
+  let closed = false;
+  return () => {
+    if (closed) return;
+    closed = true;
+    if (modalGen !== gen) return;
+    if (activeModalEscHandler) {
+      document.removeEventListener("keydown", activeModalEscHandler);
+      activeModalEscHandler = null;
+    }
+    if (activeModalBackdropHandler) {
+      root.removeEventListener("click", activeModalBackdropHandler);
+      activeModalBackdropHandler = null;
+    }
+    root.classList.remove("is-open");
+    root.classList.add("is-closing");
+    const restoreEl = lastFocusedBeforeModal;
+    lastFocusedBeforeModal = null;
+
+    modalCloseTimer = window.setTimeout(() => {
+      if (modalGen !== gen) return;
+      modalCloseTimer = null;
+      clearNode(root);
+      root.classList.remove("is-closing");
+      root.hidden = true;
+      if (restoreEl && restoreEl.isConnected && typeof restoreEl.focus === "function") {
+        restoreEl.focus();
+      }
+    }, MODAL_EXIT_MS);
+  };
+}
 
 export function h(tag, props = null, ...children) {
   const el = document.createElement(tag);
@@ -65,6 +159,49 @@ export function toast(kind, message) {
     lastErrorByMessage.set(text, now);
   }
 
+  let dismissed = false;
+  let remainingMs = TOAST_DURATION_MS;
+  let timerId = null;
+  let timerStartedAt = 0;
+  let hovered = false;
+
+  const clearTimer = () => {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+
+  const pauseTimer = () => {
+    if (timerId === null) return;
+    clearTimer();
+    remainingMs = Math.max(0, remainingMs - (Date.now() - timerStartedAt));
+  };
+
+  const startTimer = () => {
+    if (dismissed || hovered || document.hidden || timerId !== null) return;
+    if (remainingMs <= 0) {
+      dismiss();
+      return;
+    }
+    timerStartedAt = Date.now();
+    timerId = window.setTimeout(dismiss, remainingMs);
+  };
+
+  const onVisibilityChange = () => {
+    if (document.hidden) pauseTimer();
+    else startTimer();
+  };
+
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    clearTimer();
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    item.classList.add("toast-leaving");
+    window.setTimeout(() => item.remove(), TOAST_EXIT_MS);
+  };
+
   const item = h(
     "div",
     { class: `toast toast-${kind}`, attrs: { role: "status" } },
@@ -73,11 +210,32 @@ export function toast(kind, message) {
       class: "btn",
       text: "×",
       attrs: { type: "button", "aria-label": "Dismiss notification" },
-      onClick: () => item.remove(),
+      onClick: dismiss,
     }),
   );
+
+  item.addEventListener("mouseenter", () => {
+    hovered = true;
+    pauseTimer();
+  });
+  item.addEventListener("mouseleave", () => {
+    hovered = false;
+    startTimer();
+  });
+  item.addEventListener("focusin", () => {
+    hovered = true;
+    pauseTimer();
+  });
+  item.addEventListener("focusout", () => {
+    if (!item.contains(document.activeElement)) {
+      hovered = false;
+      startTimer();
+    }
+  });
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
   region.appendChild(item);
-  window.setTimeout(() => item.remove(), TOAST_DURATION_MS);
+  startTimer();
 }
 
 export function confirmModal({ title, body, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false }) {
@@ -85,37 +243,35 @@ export function confirmModal({ title, body, confirmLabel = "Confirm", cancelLabe
   if (!root) return Promise.resolve(false);
 
   return new Promise((resolve) => {
+    let close = () => {};
+    let settled = false;
     const cleanup = (result) => {
-      clearNode(root);
-      root.hidden = true;
+      if (settled) return;
+      settled = true;
+      close();
       resolve(result);
     };
 
+    const cancelBtn = h("button", {
+      class: "btn",
+      text: cancelLabel,
+      attrs: { type: "button" },
+      onClick: () => cleanup(false),
+    });
+    const confirmBtn = h("button", {
+      class: danger ? "btn btn-danger" : "btn btn-primary",
+      text: confirmLabel,
+      attrs: { type: "button" },
+      onClick: () => cleanup(true),
+    });
     const panel = h(
       "div",
       { class: "modal-panel", attrs: { role: "dialog", "aria-modal": "true" } },
       h("h2", { class: "modal-title", text: title }),
       h("div", { class: "modal-body", text: body }),
-      h(
-        "div",
-        { class: "modal-actions" },
-        h("button", {
-          class: "btn",
-          text: cancelLabel,
-          attrs: { type: "button" },
-          onClick: () => cleanup(false),
-        }),
-        h("button", {
-          class: danger ? "btn btn-danger" : "btn btn-primary",
-          text: confirmLabel,
-          attrs: { type: "button" },
-          onClick: () => cleanup(true),
-        }),
-      ),
+      h("div", { class: "modal-actions" }, cancelBtn, confirmBtn),
     );
-    clearNode(root);
-    root.appendChild(panel);
-    root.hidden = false;
+    close = openModal(panel, { onCancel: () => cleanup(false), focusEl: danger ? cancelBtn : confirmBtn }) || (() => {});
   });
 }
 
@@ -125,9 +281,12 @@ export function formModal({ title, fields = [], submitLabel = "Save", cancelLabe
 
   return new Promise((resolve) => {
     const inputs = new Map();
+    let close = () => {};
+    let settled = false;
     const cleanup = (result) => {
-      clearNode(root);
-      root.hidden = true;
+      if (settled) return;
+      settled = true;
+      close();
       resolve(result);
     };
 
@@ -188,9 +347,8 @@ export function formModal({ title, fields = [], submitLabel = "Save", cancelLabe
         h("button", { class: "btn btn-primary", text: submitLabel, attrs: { type: "submit" } }),
       ),
     );
-    clearNode(root);
-    root.appendChild(form);
-    root.hidden = false;
+    const firstInput = inputs.values().next().value || null;
+    close = openModal(form, { onCancel: () => cleanup(null), focusEl: firstInput }) || (() => {});
   });
 }
 

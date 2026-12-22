@@ -5,6 +5,7 @@ import {
   formatDuration,
   h,
   localDateTime,
+  skeleton,
   toast,
   watchlistBadge,
 } from "../ui.js";
@@ -24,6 +25,7 @@ export function createTimelinePage() {
 
   let listEl = null;
   let detailEl = null;
+  let initialLoading = true;
 
   function renderPersonList() {
     if (!listEl) return;
@@ -185,9 +187,14 @@ export function createTimelinePage() {
   }
 
   async function loadPersons() {
+    if (initialLoading && listEl) {
+      clearNode(listEl);
+      listEl.appendChild(skeleton(4));
+    }
     try {
       const list = await api.persons.list({ search: searchText.trim() || undefined, limit: 20, offset: 0 });
       if (destroyed) return;
+      initialLoading = false;
       persons = Array.isArray(list) ? list : [];
       if (selectedId !== null && !persons.some((p) => p.id === selectedId)) {
         selectedId = null;
@@ -203,6 +210,11 @@ export function createTimelinePage() {
         renderDetail();
       }
     } catch (err) {
+      if (initialLoading) {
+        initialLoading = false;
+        renderPersonList();
+        renderDetail();
+      }
       if (!destroyed) toast("error", err?.message || "Failed to load persons");
     }
   }

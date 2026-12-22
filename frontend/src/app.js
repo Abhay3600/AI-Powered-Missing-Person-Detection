@@ -9,7 +9,7 @@ import { createTimelinePage } from "./pages/timeline.js";
 import { createUploadPage } from "./pages/upload.js";
 import { createRouter } from "./router.js";
 import { createStore } from "./state.js";
-import { clearNode, h, toast } from "./ui.js";
+import { h, openModal, toast } from "./ui.js";
 import { createWsClient } from "./ws.js";
 
 function startClock(el) {
@@ -103,10 +103,10 @@ function boot() {
       class: "field-error",
       text: hadTokenBefore ? "The saved API token was rejected. Please enter a valid token." : "",
     });
+    let closeModal = () => {};
     const close = () => {
       tokenModalOpen = false;
-      clearNode(modalRoot);
-      modalRoot.hidden = true;
+      closeModal();
     };
 
     const form = h(
@@ -143,10 +143,7 @@ function boot() {
         h("button", { class: "btn btn-primary", text: "Save & Retry", attrs: { type: "submit" } }),
       ),
     );
-    clearNode(modalRoot);
-    modalRoot.appendChild(form);
-    modalRoot.hidden = false;
-    input.focus();
+    closeModal = openModal(form, { onCancel: close, focusEl: input }) || (() => {});
   }
 
   window.addEventListener("traceai:auth-required", () => {

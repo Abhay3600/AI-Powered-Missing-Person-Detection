@@ -11,7 +11,7 @@ TraceAI is a local person-detection, face-recognition, watchlist-alerting, and a
 
 ## Requirements
 
-- **Python 3.10, 3.11, or 3.12**
+- **Python 3.10, 3.11, or 3.12** (the setup scripts accept any Python `>= 3.10`)
 - About **1 GB free disk space** (for Python packages plus downloaded AI models)
 - Internet access **once** on first startup (or first model test) so YOLOv8n and InsightFace can download their weights
 - Optional: **Chromium via Playwright** only if you want to run the browser UI tests
@@ -56,6 +56,12 @@ Once the server prints `Uvicorn running on http://127.0.0.1:8000`, open:
 - **API Docs (Swagger):** http://127.0.0.1:8000/api/docs
 - **Health Check:** http://127.0.0.1:8000/api/health
 
+You can also override host, port, or auto-reload on the command line:
+
+```bat
+python backend\run.py --host 127.0.0.1 --port 8000 --reload
+```
+
 The 8 pages in the sidebar:
 1. **Dashboard** — live summary cards, 24-hour detection chart, camera preview grid, recent alerts, and watchlist activity.
 2. **Live Cameras** — add, edit, start, stop, and delete cameras (use `0` for your default webcam, an `rtsp://` URL, or a full video file path). Shows live previews, stats, latest 12 detections, and a 20×10 heatmap.
@@ -88,7 +94,7 @@ Copy `.env.example` to `.env` in the project root (or set environment variables 
 | `TRACEAI_HOST` | `127.0.0.1` | Host address to bind |
 | `TRACEAI_PORT` | `8000` | Port to bind |
 | `TRACEAI_RELOAD` | `false` | Auto-reload `backend/app` during development |
-| `DATA_DIR` | `backend/data` | Root folder for DB, uploads, embeddings, snapshots, models, logs |
+| `DATA_DIR` | `backend/data` | Root folder for DB, uploads, embeddings, snapshots, models, logs (relative paths resolve against `backend/`, e.g. `DATA_DIR=data` in `.env.example`) |
 | `CONFIDENCE_THRESHOLD` | `0.50` | Minimum YOLO confidence to keep a person box |
 | `FACE_SIMILARITY_THRESHOLD` | `0.60` | Minimum cosine similarity for a face match |
 | `CRITICAL_SIMILARITY` | `0.75` | Similarity threshold for `suspect` matches to become `critical` alerts |
@@ -139,6 +145,11 @@ python -m playwright install chromium
   set TRACEAI_RUN_BROWSER_TESTS=1
   pytest tests\test_frontend_browser.py -v
   ```
+- **Windows (PowerShell):**
+  ```powershell
+  $env:TRACEAI_RUN_BROWSER_TESTS = "1"
+  pytest tests\test_frontend_browser.py -v
+  ```
 - **Linux / macOS:**
   ```bash
   TRACEAI_RUN_BROWSER_TESTS=1 pytest tests/test_frontend_browser.py -v
@@ -148,6 +159,11 @@ python -m playwright install chromium
 - **Windows (Command Prompt):**
   ```bat
   set TRACEAI_RUN_MODEL_TESTS=1
+  pytest -m models -v
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  $env:TRACEAI_RUN_MODEL_TESTS = "1"
   pytest -m models -v
   ```
 - **Linux / macOS:**
@@ -174,7 +190,7 @@ By default (`SNAPSHOT_RETENTION_DAYS=0`), TraceAI keeps all data indefinitely:
 
 ## Known Limits (v2.0)
 
-- No per-user accounts or audit trail beyond INFO logs (`DELETE /persons`, `DELETE /cameras`, alert acknowledge).
+- No per-user accounts or audit trail beyond INFO logs (`DELETE /persons` soft-delete, `DELETE /cameras`, alert acknowledge).
 - CPU-only inference; accuracy on small, blurry, or occluded faces is limited.
 - One face embedding per person.
 - Person-box face crops depend on camera angle and resolution.

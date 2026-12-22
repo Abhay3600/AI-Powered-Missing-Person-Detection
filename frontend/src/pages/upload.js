@@ -5,6 +5,7 @@ import {
   formatPercent,
   h,
   localDateTime,
+  skeleton,
   statusChip,
   toast,
 } from "../ui.js";
@@ -39,6 +40,7 @@ export function createUploadPage() {
   let progressTrack = null;
   let progressFill = null;
   let progressLabel = null;
+  let initialLoading = true;
 
   function renderJobs() {
     if (!jobsHost) return;
@@ -65,10 +67,10 @@ export function createUploadPage() {
             { class: "progress-track", attrs: { "aria-label": `Progress ${formatPercent(job.progress_percent)}` } },
             h("div", {
               class: "progress-fill",
-              style: { width: `${Math.max(0, Math.min(100, Number(job.progress_percent || 0)))}%` },
+              style: { transform: `scaleX(${Math.max(0, Math.min(100, Number(job.progress_percent || 0))) / 100})` },
             }),
           ),
-          h("div", { class: "empty-hint", text: formatPercent(job.progress_percent) }),
+          h("div", { class: "empty-hint progress-pct", text: formatPercent(job.progress_percent) }),
         ),
         h("td", {
           text:
@@ -112,12 +114,21 @@ export function createUploadPage() {
   }
 
   async function loadJobs() {
+    if (initialLoading && jobsHost) {
+      clearNode(jobsHost);
+      jobsHost.appendChild(skeleton(3));
+    }
     try {
       const data = await api.upload.jobs();
       if (destroyed) return;
+      initialLoading = false;
       jobs = Array.isArray(data?.jobs) ? data.jobs : [];
       renderJobs();
     } catch (err) {
+      if (initialLoading) {
+        initialLoading = false;
+        renderJobs();
+      }
       if (!destroyed) toast("error", err?.message || "Failed to load upload jobs");
     }
   }
@@ -135,8 +146,8 @@ export function createUploadPage() {
       const errEl = h("div", { class: "field-error", attrs: { role: "alert" } });
       const submitBtn = h("button", { class: "btn btn-primary", text: "Upload video", attrs: { type: "submit" } });
 
-      progressFill = h("div", { class: "progress-fill", style: { width: "0%" } });
-      progressLabel = h("span", { class: "empty-hint", text: "" });
+      progressFill = h("div", { class: "progress-fill", style: { transform: "scaleX(0)" } });
+      progressLabel = h("span", { class: "empty-hint progress-pct", text: "" });
       progressTrack = h(
         "div",
         { class: "upload-progress", attrs: { hidden: "" } },
@@ -182,13 +193,14 @@ export function createUploadPage() {
 
             submitBtn.disabled = true;
             progressTrack.hidden = false;
-            progressFill.style.width = "0%";
+            progressFill.style.transform = "scaleX(0)";
             progressLabel.textContent = "Uploading 0%";
 
             try {
               const res = await api.upload.uploadVideo(fd, (pct) => {
                 if (destroyed) return;
-                progressFill.style.width = `${pct}%`;
+                const clamped = Math.max(0, Math.min(100, Number(pct || 0)));
+                progressFill.style.transform = `scaleX(${clamped / 100})`;
                 progressLabel.textContent = `Uploading ${pct}%`;
               });
               if (destroyed) return;

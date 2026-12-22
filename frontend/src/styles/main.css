@@ -49,6 +49,7 @@
   --radius-sm: 10px;
   --control-h: 42px;
   --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --shadow: 0 1px 2px rgb(5 26 36 / .05), 0 4px 10px rgb(5 26 36 / .04), 0 14px 28px -14px rgb(5 26 36 / .12);
   --shadow-lift: 0 1px 2px rgb(5 26 36 / .06), 0 12px 24px rgb(5 26 36 / .06), 0 30px 60px -28px rgb(5 26 36 / .25);
 
@@ -120,9 +121,11 @@ a {
   transition: color 180ms var(--ease);
 }
 
-a:hover {
-  color: var(--ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
 }
 
 :focus-visible {
@@ -172,9 +175,11 @@ a:hover {
   color: var(--ink);
 }
 
-.brand:hover {
-  color: var(--ink);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover {
+    color: var(--ink);
+    text-decoration: none;
+  }
 }
 
 .brand-mark {
@@ -233,7 +238,11 @@ a:hover {
   color: rgb(var(--ink-rgb) / .66);
   font-size: 14px;
   font-weight: 500;
-  transition: background-color 180ms var(--ease), color 180ms var(--ease), box-shadow 180ms var(--ease);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.nav-link:active {
+  transform: scale(0.97);
 }
 
 .nav-link-main {
@@ -255,10 +264,12 @@ a:hover {
   text-overflow: ellipsis;
 }
 
-.nav-link:hover {
-  background: rgb(var(--ink-rgb) / .05);
-  color: var(--ink);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .nav-link:hover {
+    background: rgb(var(--ink-rgb) / .05);
+    color: var(--ink);
+    text-decoration: none;
+  }
 }
 
 .nav-link.active {
@@ -421,16 +432,18 @@ a:hover {
   border: 1px solid var(--border-strong);
   color: var(--ink);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: 0 1px 2px rgb(5 26 36 / .04);
-  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), transform 150ms var(--ease);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 150ms var(--ease-out);
 }
 
-.bell-link:hover {
-  background: var(--surface-hover);
-  border-color: var(--ink);
-  color: var(--ink);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .bell-link:hover {
+    background: var(--surface-hover);
+    border-color: var(--ink);
+    color: var(--ink);
+    text-decoration: none;
+  }
 }
 
 .bell-link:active {
@@ -504,13 +517,15 @@ a:hover {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+  transition: transform 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+    border-color: var(--border-strong);
+  }
 }
 
 .stat-label {
@@ -553,12 +568,14 @@ a:hover {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+  transition: border-color 180ms var(--ease-out);
 }
 
-.preview-tile:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow);
+@media (hover: hover) and (pointer: fine) {
+  .preview-tile:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow);
+  }
 }
 
 .preview-media {
@@ -657,11 +674,13 @@ thead th {
 }
 
 tbody tr {
-  transition: background-color 150ms var(--ease);
+  transition: background-color 150ms var(--ease-out);
 }
 
-tbody tr:hover {
-  background: var(--surface-hover);
+@media (hover: hover) and (pointer: fine) {
+  tbody tr:hover {
+    background: var(--surface-hover);
+  }
 }
 
 tbody tr:last-child td {
@@ -682,12 +701,22 @@ tbody tr:last-child td {
   border-radius: var(--radius-sm);
   background: var(--card);
   border: 1px solid var(--border);
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
 }
 
-.alert-item:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .alert-item:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
+}
+
+.alert-action-slot {
+  flex-shrink: 0;
+  min-width: 126px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
 }
 
 .alert-thumb {
@@ -802,10 +831,16 @@ tbody tr:last-child td {
 
 .chart-bar {
   fill: var(--blue);
-  transition: opacity 150ms var(--ease);
+  transition: opacity 150ms var(--ease-out);
 }
 
-.chart-bar:hover,
+@media (hover: hover) and (pointer: fine) {
+  .chart-bar:hover {
+    opacity: 0.82;
+    outline: none;
+  }
+}
+
 .chart-bar:focus {
   opacity: 0.82;
   outline: none;
@@ -834,12 +869,14 @@ tbody tr:last-child td {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease), transform 150ms var(--ease);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 150ms var(--ease-out);
 }
 
-.btn:hover {
-  background: var(--surface-hover);
-  border-color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--surface-hover);
+    border-color: var(--ink);
+  }
 }
 
 .btn:active {
@@ -853,10 +890,12 @@ tbody tr:last-child td {
   box-shadow: 0 6px 16px -6px rgb(var(--ink-rgb) / .45);
 }
 
-.btn-primary:hover {
-  background: #163343;
-  border-color: #163343;
-  box-shadow: 0 10px 20px -8px rgb(var(--ink-rgb) / .55);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    background: #163343;
+    border-color: #163343;
+    box-shadow: 0 10px 20px -8px rgb(var(--ink-rgb) / .55);
+  }
 }
 
 .btn-danger {
@@ -865,9 +904,11 @@ tbody tr:last-child td {
   color: var(--bad);
 }
 
-.btn-danger:hover {
-  background: var(--bad-bg);
-  border-color: var(--bad);
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover {
+    background: var(--bad-bg);
+    border-color: var(--bad);
+  }
 }
 
 .modal-panel .btn-danger {
@@ -877,9 +918,11 @@ tbody tr:last-child td {
   box-shadow: 0 6px 16px -6px rgb(200 68 58 / .45);
 }
 
-.modal-panel .btn-danger:hover {
-  background: #b1382f;
-  border-color: #b1382f;
+@media (hover: hover) and (pointer: fine) {
+  .modal-panel .btn-danger:hover {
+    background: #b1382f;
+    border-color: #b1382f;
+  }
 }
 
 .btn:disabled {
@@ -902,7 +945,21 @@ textarea {
   color: var(--ink);
   font-family: var(--font);
   font-size: 14px;
-  transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+  transition: border-color 180ms var(--ease-out);
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--neutral-ink) 50%),
+    linear-gradient(135deg, var(--neutral-ink) 50%, transparent 50%);
+  background-position:
+    calc(100% - 19px) center,
+    calc(100% - 14px) center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
 }
 
 input[type="checkbox"],
@@ -980,30 +1037,27 @@ textarea:focus {
 }
 
 .skeleton-line {
+  position: relative;
   height: 14px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--muted-bg) 25%, #e6edf3 50%, var(--muted-bg) 75%);
-  background-size: 200% 100%;
+  background: var(--muted-bg);
+  overflow: hidden;
+}
+
+.skeleton-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / .72) 50%, transparent 100%);
+  transform: translateX(-100%);
   animation: shimmer 1.4s infinite linear;
 }
 
 @keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  to { transform: translateX(100%); }
 }
 
 /* Toasts */
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .toast-region {
   position: fixed;
   bottom: 24px;
@@ -1028,7 +1082,23 @@ textarea:focus {
   color: var(--ink);
   box-shadow: var(--shadow-lift);
   font-size: 14px;
-  animation: toast-in 260ms var(--ease) both;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 400ms ease, transform 400ms ease;
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+.toast.toast-leaving {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  pointer-events: none;
 }
 
 .toast .btn {
@@ -1066,6 +1136,12 @@ textarea:focus {
   align-items: center;
   justify-content: center;
   padding: 16px;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+
+.modal-root.is-open {
+  opacity: 1;
 }
 
 .modal-root[hidden] {
@@ -1083,6 +1159,21 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  opacity: 0;
+  transform: scale(0.95);
+  transform-origin: center;
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+.modal-root.is-open .modal-panel {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.modal-root.is-closing .modal-panel {
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
 }
 
 .modal-title {
@@ -1165,12 +1256,18 @@ textarea:focus {
   display: flex;
   align-items: center;
   gap: 12px;
-  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 160ms var(--ease-out);
 }
 
-.list-item:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
+.list-item:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .list-item:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
 }
 
 .list-item.selected {
@@ -1306,7 +1403,6 @@ textarea:focus {
   aspect-ratio: 1 / 1;
   border-radius: 3px;
   background: var(--muted-bg);
-  transition: transform 150ms var(--ease);
 }
 
 .avatar {
@@ -1413,13 +1509,15 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease), border-color 200ms var(--ease);
+  transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out);
 }
 
-.result-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .result-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+    border-color: var(--border-strong);
+  }
 }
 
 .result-top {
@@ -1464,10 +1562,17 @@ textarea:focus {
 }
 
 .progress-fill {
+  width: 100%;
   height: 100%;
   border-radius: 999px;
   background: var(--blue);
-  transition: width 220ms var(--ease);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 220ms var(--ease-out);
+}
+
+.progress-pct {
+  font-variant-numeric: tabular-nums;
 }
 
 .upload-progress {
@@ -1475,6 +1580,7 @@ textarea:focus {
   flex-direction: column;
   gap: 6px;
   margin-top: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .upload-progress[hidden] {
@@ -1537,17 +1643,43 @@ textarea:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .skeleton-line::after {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0;
   }
   .stat-card:hover,
   .result-card:hover,
   .btn:active,
-  .bell-link:active {
+  .bell-link:active,
+  .nav-link:active,
+  .list-item:active {
     transform: none !important;
+  }
+  .toast,
+  .toast.toast-leaving,
+  .modal-root,
+  .modal-panel,
+  .modal-root.is-closing .modal-panel {
+    transform: none !important;
+    transition: opacity 150ms ease !important;
+  }
+  .progress-fill {
+    transition-duration: 0.01ms !important;
+  }
+  .stat-card,
+  .result-card,
+  .btn,
+  .bell-link,
+  .nav-link,
+  .list-item,
+  .preview-tile,
+  .alert-item,
+  tbody tr,
+  .chart-bar,
+  input,
+  select,
+  textarea {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease !important;
   }
 }

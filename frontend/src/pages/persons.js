@@ -6,6 +6,8 @@ import {
   formatDuration,
   h,
   localDateTime,
+  openModal,
+  skeleton,
   toast,
   watchlistBadge,
 } from "../ui.js";
@@ -81,9 +83,12 @@ function openPersonModal({ title, initial = null, includePhoto = false, submitLa
   if (!root) return Promise.resolve(null);
 
   return new Promise((resolve) => {
+    let close = () => {};
+    let settled = false;
     const cleanup = (val) => {
-      clearNode(root);
-      root.hidden = true;
+      if (settled) return;
+      settled = true;
+      close();
       resolve(val);
     };
 
@@ -169,10 +174,7 @@ function openPersonModal({ title, initial = null, includePhoto = false, submitLa
       ),
     );
 
-    clearNode(root);
-    root.appendChild(form);
-    root.hidden = false;
-    nameIn.focus();
+    close = openModal(form, { onCancel: () => cleanup(null), focusEl: nameIn }) || (() => {});
   });
 }
 
@@ -181,9 +183,12 @@ function openEnrollModal(personName) {
   if (!root) return Promise.resolve(null);
 
   return new Promise((resolve) => {
+    let close = () => {};
+    let settled = false;
     const cleanup = (val) => {
-      clearNode(root);
-      root.hidden = true;
+      if (settled) return;
+      settled = true;
+      close();
       resolve(val);
     };
 
@@ -217,10 +222,7 @@ function openEnrollModal(personName) {
       ),
     );
 
-    clearNode(root);
-    root.appendChild(form);
-    root.hidden = false;
-    fileIn.focus();
+    close = openModal(form, { onCancel: () => cleanup(null), focusEl: fileIn }) || (() => {});
   });
 }
 
@@ -240,6 +242,7 @@ export function createPersonsPage() {
   let listEl = null;
   let detailEl = null;
   let timelineHost = null;
+  let initialLoading = true;
   const activeBlobUrls = [];
 
   function revokeBlobUrls() {
@@ -425,6 +428,10 @@ export function createPersonsPage() {
   }
 
   async function loadPersons() {
+    if (initialLoading && listEl) {
+      clearNode(listEl);
+      listEl.appendChild(skeleton(4));
+    }
     try {
       const list = await api.persons.list({
         search: searchText.trim() || undefined,
@@ -433,6 +440,7 @@ export function createPersonsPage() {
         offset,
       });
       if (destroyed) return;
+      initialLoading = false;
       persons = Array.isArray(list) ? list : [];
       if (selectedId !== null && !persons.some((p) => p.id === selectedId)) {
         selectedId = null;
@@ -447,6 +455,11 @@ export function createPersonsPage() {
         await loadTimeline(selectedId);
       }
     } catch (err) {
+      if (initialLoading) {
+        initialLoading = false;
+        renderList();
+        renderDetail();
+      }
       if (!destroyed) toast("error", err?.message || "Failed to load persons");
     }
   }

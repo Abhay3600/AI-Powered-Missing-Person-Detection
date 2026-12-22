@@ -5,6 +5,7 @@ import {
   emptyState,
   h,
   relativeTime,
+  skeleton,
   statusChip,
   toast,
   watchlistBadge,
@@ -34,6 +35,7 @@ export function createAnalyticsPage() {
   let chartHost = null;
   let cameraHost = null;
   let watchlistHost = null;
+  let initialLoading = true;
 
   function renderChart() {
     if (!chartHost) return;
@@ -139,6 +141,20 @@ export function createAnalyticsPage() {
   }
 
   async function loadAll() {
+    if (initialLoading) {
+      if (chartHost) {
+        clearNode(chartHost);
+        chartHost.appendChild(skeleton(4));
+      }
+      if (cameraHost) {
+        clearNode(cameraHost);
+        cameraHost.appendChild(skeleton(3));
+      }
+      if (watchlistHost) {
+        clearNode(watchlistHost);
+        watchlistHost.appendChild(skeleton(3));
+      }
+    }
     const tzOffset = -new Date().getTimezoneOffset();
     const results = await Promise.allSettled([
       api.analytics.detectionTimeline(hours, granularity, tzOffset),
@@ -146,6 +162,7 @@ export function createAnalyticsPage() {
       api.analytics.watchlistActivity(watchlistDays),
     ]);
     if (destroyed) return;
+    initialLoading = false;
 
     let firstErr = "";
     if (results[0].status === "fulfilled") {

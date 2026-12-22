@@ -30,6 +30,14 @@ export function createDashboardPage() {
   let alertsEl = null;
   let watchlistEl = null;
 
+  let lastDashboard = null;
+  let lastTimeline = null;
+  let lastCameras = null;
+  let lastAlerts = null;
+  let lastWatchlist = null;
+  let lastLiveFrames = null;
+  const previewRefs = new Map();
+
   function renderStats(stats) {
     if (!statEls) return;
     statEls.total.textContent = String(stats.total_persons ?? 0);
@@ -49,10 +57,44 @@ export function createDashboardPage() {
     });
   }
 
-  function renderPreviews(cameras, liveFrames) {
+  function updatePreviewTile(cam, liveFrames) {
+    const refs = previewRefs.get(cam.id);
+    if (!refs) return;
+    const live = liveFrames?.[cam.id] || null;
+    if (live?.dataUrl) {
+      if (!refs.img) {
+        refs.img = h("img", { src: live.dataUrl, alt: `${cam.name} live preview` });
+        clearNode(refs.media);
+        refs.media.appendChild(refs.img);
+      } else if (refs.img.getAttribute("src") !== live.dataUrl) {
+        refs.img.src = live.dataUrl;
+      }
+    } else if (refs.img) {
+      refs.img = null;
+      clearNode(refs.media);
+      refs.media.appendChild(refs.placeholder);
+    }
+    const status = live?.running ? "active" : cam.status || "inactive";
+    const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+    const nextClass = `chip chip-${status}`;
+    if (refs.statusEl.className !== nextClass) refs.statusEl.className = nextClass;
+    if (refs.statusEl.textContent !== statusLabel) refs.statusEl.textContent = statusLabel;
+    const fpsText = live ? `${Number(live.fps || 0).toFixed(1)} fps` : "—";
+    if (refs.fpsEl.textContent !== fpsText) refs.fpsEl.textContent = fpsText;
+  }
+
+  function renderPreviews(cameras, liveFrames, { rebuild = true } = {}) {
     if (!previewsEl) return;
-    clearNode(previewsEl);
     const nonVirtual = (cameras || []).filter((c) => !c.is_virtual);
+    if (!rebuild && nonVirtual.length > 0 && previewRefs.size === nonVirtual.length) {
+      for (const cam of nonVirtual) {
+        updatePreviewTile(cam, liveFrames);
+      }
+      return;
+    }
+
+    clearNode(previewsEl);
+    previewRefs.clear();
     if (nonVirtual.length === 0) {
       previewsEl.appendChild(emptyState("No cameras configured", "Add a camera to view live previews."));
       return;
@@ -60,40 +102,34 @@ export function createDashboardPage() {
 
     const grid = h("div", { class: "preview-grid" });
     for (const cam of nonVirtual) {
-      const live = liveFrames?.[cam.id] || null;
-      const media = h(
-        "div",
-        { class: "preview-media" },
-        live?.dataUrl
-          ? h("img", { src: live.dataUrl, alt: `${cam.name} live preview` })
-          : h("span", { text: "No live frame" }),
-      );
-      const status = live?.running ? "active" : cam.status || "inactive";
-      const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
-      const fpsText = live ? `${Number(live.fps || 0).toFixed(1)} fps` : "—";
-      grid.appendChild(
+      const placeholder = h("span", { text: "No live frame" });
+      const media = h("div", { class: "preview-media" }, placeholder);
+      const statusEl = h("span", { class: "chip chip-inactive", text: "Inactive" });
+      const fpsEl = h("span", { text: "—" });
+      const tile = h(
+        "article",
+        { class: "preview-tile", dataset: { cameraId: cam.id } },
+        media,
         h(
-          "article",
-          { class: "preview-tile", dataset: { cameraId: cam.id } },
-          media,
+          "div",
+          { class: "preview-meta" },
           h(
             "div",
-            { class: "preview-meta" },
-            h(
-              "div",
-              { class: "preview-title-row" },
-              h("span", { class: "preview-name", text: cam.name }),
-              h("span", { class: `chip chip-${status}`, text: statusLabel }),
-            ),
-            h(
-              "div",
-              { class: "preview-sub" },
-              h("span", { text: cam.location || cam.zone || "Unspecified location" }),
-              h("span", { text: fpsText }),
-            ),
+            { class: "preview-title-row" },
+            h("span", { class: "preview-name", text: cam.name }),
+            statusEl,
+          ),
+          h(
+            "div",
+            { class: "preview-sub" },
+            h("span", { text: cam.location || cam.zone || "Unspecified location" }),
+            fpsEl,
           ),
         ),
       );
+      previewRefs.set(cam.id, { tile, media, img: null, placeholder, statusEl, fpsEl });
+      updatePreviewTile(cam, liveFrames);
+      grid.appendChild(tile);
     }
     previewsEl.appendChild(grid);
   }
@@ -187,12 +223,30 @@ export function createDashboardPage() {
     );
   }
 
-  function syncFromState(state) {
-    renderStats(state.dashboard);
-    renderChart(state.detectionTimeline);
-    renderPreviews(state.cameras, state.liveFrames);
-    renderAlerts(state.alerts);
-    renderWatchlist(state.watchlistActivity);
+  function syncFromState(state, force = false) {
+    if (force || state.dashboard !== lastDashboard) {
+      lastDashboard = state.dashboard;
+      renderStats(state.dashboard);
+    }
+    if (force || state.detectionTimeline !== lastTimeline) {
+      lastTimeline = state.detectionTimeline;
+      renderChart(state.detectionTimeline);
+    }
+    const camerasChanged = force || state.cameras !== lastCameras;
+    const framesChanged = state.liveFrames !== lastLiveFrames;
+    if (camerasChanged || framesChanged) {
+      lastCameras = state.cameras;
+      lastLiveFrames = state.liveFrames;
+      renderPreviews(state.cameras, state.liveFrames, { rebuild: camerasChanged });
+    }
+    if (force || state.alerts !== lastAlerts) {
+      lastAlerts = state.alerts;
+      renderAlerts(state.alerts);
+    }
+    if (force || state.watchlistActivity !== lastWatchlist) {
+      lastWatchlist = state.watchlistActivity;
+      renderWatchlist(state.watchlistActivity);
+    }
   }
 
   async function refreshDashboard(ctx, { includeShared = true } = {}) {
@@ -311,8 +365,8 @@ export function createDashboardPage() {
         ),
       );
 
-      syncFromState(ctx.store.get());
-      unsubscribe = ctx.store.subscribe(syncFromState);
+      syncFromState(ctx.store.get(), true);
+      unsubscribe = ctx.store.subscribe((state) => syncFromState(state, false));
       const skipShared = Boolean(ctx.consumeInitialSharedLoad && ctx.consumeInitialSharedLoad());
       refreshDashboard(ctx, { includeShared: !skipShared });
       onAuthUpdated = () => refreshDashboard(ctx, { includeShared: false });
@@ -332,6 +386,13 @@ export function createDashboardPage() {
         window.removeEventListener("traceai:auth-updated", onAuthUpdated);
         onAuthUpdated = null;
       }
+      previewRefs.clear();
+      lastDashboard = null;
+      lastTimeline = null;
+      lastCameras = null;
+      lastAlerts = null;
+      lastWatchlist = null;
+      lastLiveFrames = null;
       if (unsubscribe) {
         unsubscribe();
         unsubscribe = null;
