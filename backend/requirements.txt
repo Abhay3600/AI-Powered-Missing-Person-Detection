@@ -1,0 +1,20 @@
+# Runtime dependencies (imported by TraceAI backend)
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+aiosqlite
+pydantic-settings
+python-multipart
+ultralytics
+insightface
+onnxruntime
+opencv-python-headless
+numpy==1.26.4
+loguru
+
+# Dev / testing dependencies
+pytest
+pytest-asyncio
+httpx
+ruff
+playwright

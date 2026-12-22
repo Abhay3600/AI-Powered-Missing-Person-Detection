@@ -1,0 +1,40 @@
+# Runtime data and artifacts
+data/
+backend/data/
+*.npy
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+*.pt
+*.onnx
+uploads/
+snapshots/
+embeddings/
+logs/
+models/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Environment configuration
+.env
+.env.*
+!.env.example
+backend/.env
+
+# OS and temp files
+.DS_Store
+Thumbs.db
+~$*
